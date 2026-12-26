@@ -1,0 +1,42 @@
+name: Epoch Report
+
+on:
+  schedule:
+    - cron: '15 */4 * * *'
+  workflow_dispatch:
+    inputs:
+      epoch:
+        description: 'Closed epoch number to report (leave empty for the latest closed epoch)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: epoch-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write epoch report
+        env:
+          FUEGO_RPC_URL: ${{ secrets.FUEGO_RPC_URL || 'https://explore-xfg.loudmining.com/api' }}
+          ORG_READ_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
+          REPORT_EPOCH: ${{ github.event.inputs.epoch }}
+          EPOCH_BLOCKS: '900'
+        run: python3 epoch-epics-relay/scripts/epoch_report.py
+      - name: Commit report
+        run: |
+          git config user.name "epoch-report[bot]"
+          git config user.email "epoch-report[bot]@users.noreply.github.com"
+          git add epoch-reports epoch-epics-relay/state/report-state.json
+          if git diff --cached --quiet; then
+            echo "No report changes to commit."
+          else
+            git commit -m "Epoch report: publish closed epoch snapshot"
+            git push
+          fi

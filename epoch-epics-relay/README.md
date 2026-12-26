@@ -1,4 +1,75 @@
-# Epoch Epics — Fuego → Discord Relay
+# Epoch Epics — End-of-Epoch Reports
+
+The active workflow is `.github/workflows/epoch-report.yml`. At each closed
+Fuego epoch (~900 blocks / 5 days) it publishes a GitHub report in
+`epoch-reports/epoch-<n>.md` and updates `epoch-reports/README.md` and
+`epoch-epics-relay/state/report-state.json`.
+
+Each report covers:
+
+- GitHub commits on default branches of all active `usexfg` repositories in the
+  epoch time window (taken from block timestamps), with authors and links.
+- On-chain supply: XFG emitted at epoch start/end and the change, HEAT supply
+  snapshot, XFG burned for HEAT minting.
+- Interest: epoch swap fees, CD principal locked at epoch start, epoch fee rate,
+  simple annualized yield, estimated HEAT interest, CD yield pool and bonus vault.
+- Transactions: non-coinbase count, active blocks, average and peak transactions,
+  total block data size, and average block interval.
+
+## How the GitHub report runs
+
+- Schedule: every 4 hours (`15 */4 * * *`) plus `workflow_dispatch` with an
+  optional closed `epoch` input.
+- The script reads the node tip; closed epoch = `(height - 1) // 900`. The first
+  run reports the latest closed epoch. Later runs report pending epochs, up to 4
+  per run. A rerun with no new closed epoch exits 0 without writing files.
+- Blocks for epoch `N` are `(N - 1) * 900` through `N * 900 - 1`.
+- `FUEGO_RPC_URL` sets the daemon RPC base URL. Default:
+  `https://explore-xfg.loudmining.com/api` (the public xfg-explorer API). The
+  default node runs an older 1.10.x daemon and reports zero/absent HEAT and CD
+  fields; set the secret to a current mainnet daemon RPC for full data.
+- `ORG_READ_TOKEN` is a read-only fine-grained PAT or GitHub App token with
+  access to the `usexfg` repositories. Without it the script uses the anonymous
+  GitHub API and can hit shared-runner rate limits.
+- The workflow commits with `GITHUB_TOKEN` (`contents: write`). The repository
+  must allow GitHub Actions to push to `main`, and branch protection must not
+  block the report commit.
+
+### Secrets for the GitHub report
+
+| Name | Required | Value |
+|------|----------|-------|
+| `FUEGO_RPC_URL` | no | Fuego daemon RPC base URL, e.g. `http://node:18180` or a public `/api` base. Defaults to the explorer API above. Must be reachable from GitHub Actions. |
+| `ORG_READ_TOKEN` | recommended | Fine-grained token with read-only `Contents` and `Metadata` on `usexfg` repositories. |
+
+The legacy Discord relay secrets (`MAINNET_WEBHOOK_URL`, `REPO_WEBHOOKS`,
+`DISCORD_WEBHOOK_URL`, `GEMINI_API_KEY`) are only used by the earlier relay
+files described below.
+
+### Files for the GitHub report
+
+```
+epoch-report machinery:
+├── .github/workflows/epoch-report.yml   # active scheduled workflow (repo root)
+├── epoch-epics-relay/scripts/epoch_report.py
+├── epoch-epics-relay/state/report-state.json
+└── epoch-reports/                       # epoch-<n>.md reports + README index
+```
+
+Manual run from the repository root:
+
+```bash
+FUEGO_RPC_URL=https://explore-xfg.loudmining.com/api \
+  ORG_READ_TOKEN=... \
+  python3 epoch-epics-relay/scripts/epoch_report.py --epoch 1151
+```
+
+## Legacy Discord relay
+
+The files under `workflows/`, `scripts/check-epoch.sh`, and
+`scripts/post-push.sh` are the earlier Discord relay. They are not active from
+the repository root; the active workflow is
+`.github/workflows/epoch-report.yml`.
 
 Posts commit summaries from USEXFG GitHub repos to Discord in real time
 and publishes **Epoch Epics** network reports at every Fuego epoch boundary
