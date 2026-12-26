@@ -1,0 +1,17 @@
+{
+  "last_reported_epoch": 1151,
+  "reports": {
+    "1151": {
+      "start_block": 1035000,
+      "end_block": 1035899,
+      "window_start": "2026-12-20T04:54:24Z",
+      "window_end": "2026-12-24T16:35:41Z",
+      "commits": 5,
+      "transactions": 0,
+      "xfg_delta": "+252.6461329"
+    }
+  },
+  "network": null,
+  "epoch_blocks": 900,
+  "updated_at": "2026-12-26T08:04:44Z"
+}
